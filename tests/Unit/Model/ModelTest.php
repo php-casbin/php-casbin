@@ -292,4 +292,21 @@ EOT;
         $this->assertEquals($e->enforce('alice', 'domain_not_exist', 'data8', 'read'), false);
         $this->assertEquals($e->enforce('alice', 'domain_not_exist', 'data8', 'write'), false);
     }
+
+    public function testSubjectHierarchyMapWithCycle()
+    {
+        $m = new Model();
+        $policies = [
+            ['alice', 'admin'],
+            ['admin', 'r1'],
+            ['r1', 'r2'],
+            ['r2', 'r1'],
+            ['bob', 'r2'],
+            ['r1', 'top'],
+        ];
+
+        $map = $m->getSubjectHierarchyMap($policies);
+        $this->assertCount(6, $map);
+        $this->assertSame(0, $map[$m->getNameWithDomain(Model::DEFAULT_DOMAIN, 'top')]);
+    }
 }

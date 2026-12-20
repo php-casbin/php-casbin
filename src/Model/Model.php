@@ -294,8 +294,10 @@ class Model extends Policy
             }
             $subjectHierarchyMap[$child] = 1;
         }
-        // Use queues for levelOrder
+        // Use queues for levelOrder. A role appears at most once per level, and a cycle can only make the walk go on
+        // past as many levels as there are roles, so stop there.
         $queue = [];
+        $maxLevel = count($subjectHierarchyMap);
         foreach ($subjectHierarchyMap as $k => $v) {
             $root = $k;
             if ($v != 0) {
@@ -303,8 +305,9 @@ class Model extends Policy
             }
             $lv = 0;
             $queue[] = $root;
-            while (count($queue) != 0) {
+            while (count($queue) != 0 && $lv <= $maxLevel) {
                 $sz = count($queue);
+                $queued = [];
                 for ($i = 0; $i < $sz; $i++) {
                     $node = $queue[array_key_first($queue)];
                     unset($queue[array_key_first($queue)]);
@@ -313,12 +316,16 @@ class Model extends Policy
                     $subjectHierarchyMap[$nodeValue] = $lv;
                     if (isset($policyMap[$nodeValue])) {
                         foreach ($policyMap[$nodeValue] as $child) {
-                            $queue[] = $child;
+                            if (!isset($queued[$child])) {
+                                $queued[$child] = true;
+                                $queue[] = $child;
+                            }
                         }
                     }
                 }
                 $lv++;
             }
+            $queue = [];
         }
 
         return $subjectHierarchyMap;
