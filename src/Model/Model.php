@@ -367,7 +367,7 @@ class Model extends Policy
             });
 
             foreach ($assertion->policy as $i => $policy) {
-                $assertion->policyMap[implode(',', $policy)] = $i;
+                $assertion->policyMap[self::policyKey($policy)] = $i;
             }
         }
     }
@@ -390,7 +390,7 @@ class Model extends Policy
                 return ($p1 < $p2) ? -1 : 1;
             });
             foreach ($assertion->policy as $i => $policy) {
-                $assertion->policyMap[implode(',', $policy)] = $i;
+                $assertion->policyMap[self::policyKey($policy)] = $i;
             }
         }
     }

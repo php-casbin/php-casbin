@@ -309,4 +309,38 @@ EOT;
         $this->assertCount(6, $map);
         $this->assertSame(0, $map[$m->getNameWithDomain(Model::DEFAULT_DOMAIN, 'top')]);
     }
+
+    public function testPolicyKeyDistinguishesSeparatorsInFields()
+    {
+        $m = Model::newModelFromFile($this->modelAndPolicyPath . '/basic_model.conf');
+
+        $rules = [
+            ['a,b', 'c', 'read'],
+            ['a', 'b,c', 'read'],
+            ['a\\', 'b,c', 'read'],
+            ['a', '\\b,c', 'read'],
+        ];
+        foreach ($rules as $rule) {
+            $this->assertFalse($m->hasPolicy('p', 'p', $rule));
+            $m->addPolicy('p', 'p', $rule);
+        }
+
+        $this->assertTrue($m->removePolicy('p', 'p', $rules[0]));
+        foreach (array_slice($rules, 1) as $rule) {
+            $this->assertTrue($m->hasPolicy('p', 'p', $rule));
+        }
+        $this->assertFalse($m->hasPolicy('p', 'p', $rules[0]));
+    }
+
+    public function testPolicyKey()
+    {
+        $this->assertSame('', Model::policyKey([]));
+        $this->assertSame(',', Model::policyKey(['', '']));
+        $this->assertSame('alice,data1,read', Model::policyKey(['alice', 'data1', 'read']));
+        $this->assertSame('a\\,b,c,read', Model::policyKey(['a,b', 'c', 'read']));
+        $this->assertSame('a,b\\,c,read', Model::policyKey(['a', 'b,c', 'read']));
+        $this->assertSame('a\\\\,b\\,c,read', Model::policyKey(['a\\', 'b,c', 'read']));
+        $this->assertSame('a,\\\\b\\,c,read', Model::policyKey(['a', '\\b,c', 'read']));
+        $this->assertSame('a\\\\\\,b,c', Model::policyKey(['a\\,b', 'c']));
+    }
 }

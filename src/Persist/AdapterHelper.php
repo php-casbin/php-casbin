@@ -62,7 +62,7 @@ trait AdapterHelper
 
         $rule = array_slice($rule, 1);
         $assertion->policy[] = $rule;
-        $assertion->policyMap[implode(Policy::DEFAULT_SEP, $rule)] = count($assertion->policy) - 1;
+        $assertion->policyMap[Policy::policyKey($rule)] = count($assertion->policy) - 1;
 
         $assertions[$key] = $assertion;
         $model[$sec] = $assertions;
