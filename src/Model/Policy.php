@@ -27,6 +27,34 @@ abstract class Policy implements ArrayAccess
     const DEFAULT_SEP = ",";
 
     /**
+     * Returns the policyMap key of a rule: the fields joined by DEFAULT_SEP,
+     * with backslashes and separators inside a field escaped by a backslash.
+     *
+     * @param string[] $rule
+     * @return string
+     */
+    public static function policyKey(array $rule): string
+    {
+        $escape = false;
+        foreach ($rule as $field) {
+            if (strpbrk($field, self::DEFAULT_SEP . '\\') !== false) {
+                $escape = true;
+                break;
+            }
+        }
+        if (!$escape) {
+            return implode(self::DEFAULT_SEP, $rule);
+        }
+
+        $escaped = [];
+        foreach ($rule as $field) {
+            $escaped[] = str_replace(['\\', self::DEFAULT_SEP], ['\\\\', '\\' . self::DEFAULT_SEP], $field);
+        }
+
+        return implode(self::DEFAULT_SEP, $escaped);
+    }
+
+    /**
      * All of the Model items.
      *
      * @var array<string, array<string, Assertion>>
@@ -219,7 +247,7 @@ abstract class Policy implements ArrayAccess
             return false;
         }
 
-        return isset($this->items[$sec][$ptype]->policyMap[implode(self::DEFAULT_SEP, $rule)]);
+        return isset($this->items[$sec][$ptype]->policyMap[self::policyKey($rule)]);
     }
 
     /**
@@ -253,7 +281,7 @@ abstract class Policy implements ArrayAccess
     {
         $assertion = &$this->items[$sec][$ptype];
         $assertion->policy[] = $rule;
-        $assertion->policyMap[implode(self::DEFAULT_SEP, $rule)] = count($this->items[$sec][$ptype]->policy) - 1;
+        $assertion->policyMap[self::policyKey($rule)] = count($this->items[$sec][$ptype]->policy) - 1;
 
         $hasPriority = isset($assertion->fieldIndexMap[Constants::PRIORITY_INDEX]);
         if ($sec == 'p' && $hasPriority) {
@@ -262,13 +290,13 @@ abstract class Policy implements ArrayAccess
                 $idx = $assertion->policy[$i - 1][$assertion->fieldIndexMap[Constants::PRIORITY_INDEX]];
                 if ($idx > $idxInsert) {
                     $assertion->policy[$i] = $assertion->policy[$i - 1];
-                    $assertion->policyMap[implode(self::DEFAULT_SEP, $assertion->policy[$i - 1])]++;
+                    $assertion->policyMap[self::policyKey($assertion->policy[$i - 1])]++;
                 } else {
                     break;
                 }
             }
             $assertion->policy[$i] = $rule;
-            $assertion->policyMap[implode(self::DEFAULT_SEP, $rule)] = $i;
+            $assertion->policyMap[self::policyKey($rule)] = $i;
         }
     }
 
@@ -298,7 +326,7 @@ abstract class Policy implements ArrayAccess
         $affected = [];
 
         foreach ($rules as $rule) {
-            $hashKey = implode(self::DEFAULT_SEP, $rule);
+            $hashKey = self::policyKey($rule);
             if (isset($this->items[$sec][$ptype]->policyMap[$hashKey])) {
                 continue;
             }
@@ -322,7 +350,7 @@ abstract class Policy implements ArrayAccess
      */
     public function updatePolicy(string $sec, string $ptype, array $oldRule, array $newRule): bool
     {
-        $oldPolicy = implode(self::DEFAULT_SEP, $oldRule);
+        $oldPolicy = self::policyKey($oldRule);
         if (!isset($this->items[$sec][$ptype]->policyMap[$oldPolicy])) {
             return false;
         }
@@ -330,7 +358,7 @@ abstract class Policy implements ArrayAccess
         $index = $this->items[$sec][$ptype]->policyMap[$oldPolicy];
         $this->items[$sec][$ptype]->policy[$index] = $newRule;
         unset($this->items[$sec][$ptype]->policyMap[$oldPolicy]);
-        $this->items[$sec][$ptype]->policyMap[implode(self::DEFAULT_SEP, $newRule)] = $index;
+        $this->items[$sec][$ptype]->policyMap[self::policyKey($newRule)] = $index;
 
         return true;
     }
@@ -350,14 +378,14 @@ abstract class Policy implements ArrayAccess
 
         $newIndex = 0;
         foreach ($oldRules as $oldIndex => $oldRule) {
-            $oldPolicy = implode(self::DEFAULT_SEP, $oldRule);
+            $oldPolicy = self::policyKey($oldRule);
             $index = $this->items[$sec][$ptype]->policyMap[$oldPolicy] ?? null;
             if (is_null($index)) {
                 // rollback
                 foreach ($modifiedRuleIndex as $index => $oldNewIndex) {
                     $this->items[$sec][$ptype]->policy[$index] = $oldRules[$oldNewIndex[0]];
-                    $oldPolicy = implode(self::DEFAULT_SEP, $oldRules[$oldNewIndex[0]]);
-                    $newPolicy = implode(self::DEFAULT_SEP, $newRules[$oldNewIndex[1]]);
+                    $oldPolicy = self::policyKey($oldRules[$oldNewIndex[0]]);
+                    $newPolicy = self::policyKey($newRules[$oldNewIndex[1]]);
                     unset($this->items[$sec][$ptype]->policyMap[$newPolicy]);
                     $this->items[$sec][$ptype]->policyMap[$oldPolicy] = $index;
                 }
@@ -366,7 +394,7 @@ abstract class Policy implements ArrayAccess
 
             $this->items[$sec][$ptype]->policy[$index] = $newRules[$newIndex];
             unset($this->items[$sec][$ptype]->policyMap[$oldPolicy]);
-            $this->items[$sec][$ptype]->policyMap[implode(self::DEFAULT_SEP, $newRules[$newIndex])] = $index;
+            $this->items[$sec][$ptype]->policyMap[self::policyKey($newRules[$newIndex])] = $index;
             $modifiedRuleIndex[$index] = [$oldIndex, $newIndex];
             $newIndex++;
         }
@@ -389,7 +417,7 @@ abstract class Policy implements ArrayAccess
             return false;
         }
 
-        $hashKey = implode(self::DEFAULT_SEP, $rule);
+        $hashKey = self::policyKey($rule);
         if (!isset($this->items[$sec][$ptype]->policyMap[$hashKey])) {
             return false;
         }
@@ -401,7 +429,7 @@ abstract class Policy implements ArrayAccess
 
         $count = count($this->items[$sec][$ptype]->policy);
         for ($i = $index; $i < $count; $i++) {
-            $this->items[$sec][$ptype]->policyMap[implode(self::DEFAULT_SEP, $this->items[$sec][$ptype]->policy[$i])] = $i;
+            $this->items[$sec][$ptype]->policyMap[self::policyKey($this->items[$sec][$ptype]->policy[$i])] = $i;
         }
 
         return true;
@@ -465,7 +493,7 @@ abstract class Policy implements ArrayAccess
                 $effects[] = $rule;
             } else {
                 $tmp[] = $rule;
-                $this->items[$sec][$ptype]->policyMap[implode(self::DEFAULT_SEP, $rule)] = count($tmp) - 1;
+                $this->items[$sec][$ptype]->policyMap[self::policyKey($rule)] = count($tmp) - 1;
             }
         }
 
